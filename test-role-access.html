@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Role-Based Access Control</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        h2 {
+            color: #333;
+            margin-top: 30px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #5568d3;
+        }
+        button.danger {
+            background: #ef4444;
+        }
+        button.danger:hover {
+            background: #dc2626;
+        }
+        .info {
+            background: #e7f3ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        .warning {
+            background: #fff3cd;
+            color: #856404;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        pre {
+            background: #f4f4f4;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background: #667eea;
+            color: white;
+        }
+        tr:hover {
+            background: #f5f5f5;
+        }
+        .route-link {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .route-link:hover {
+            text-decoration: underline;
+        }
+        .status {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .allowed {
+            background: #d4edda;
+            color: #155724;
+        }
+        .blocked {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🔐 Role-Based Access Control Tester</h1>
+        <p>Test different user roles and see which routes they can access</p>
+        
+        <div class="info" id="currentStatus">
+            <strong>Current Status:</strong>
+            <pre id="statusInfo">Checking...</pre>
+        </div>
+
+        <h2>Quick Login As:</h2>
+        
+        <button onclick="loginAsAdmin()">👨‍💼 Login as Admin</button>
+        <button onclick="loginAsDriver()">🚗 Login as Driver</button>
+        <button onclick="loginAsCustomer()">👤 Login as Customer</button>
+        <button class="danger" onclick="logout()">🚪 Logout</button>
+
+        <div id="result"></div>
+
+        <h2>Test Route Access:</h2>
+        <p>Click on any route to test if you can access it with your current role:</p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Route</th>
+                    <th>Required Role</th>
+                    <th>Your Access</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="routeTable">
+                <!-- Will be populated by JavaScript -->
+            </tbody>
+        </table>
+
+        <h2>Access Matrix:</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Route</th>
+                    <th>Admin</th>
+                    <th>Driver</th>
+                    <th>Customer</th>
+                    <th>Public</th>
+                </tr>
+            </thead>
+            <tbody id="matrixTable">
+                <!-- Will be populated by JavaScript -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        const routes = [
+            { path: '/', name: 'Home', roles: ['public'], url: 'http://localhost:5173/' },
+            { path: '/services', name: 'Services', roles: ['public'], url: 'http://localhost:5173/services' },
+            { path: '/login', name: 'Login', roles: ['public'], url: 'http://localhost:5173/login' },
+            { path: '/about', name: 'About', roles: ['public'], url: 'http://localhost:5173/about' },
+            { path: '/driver-activation', name: 'Driver Activation', roles: ['public'], url: 'http://localhost:5173/driver-activation' },
+            { path: '/dashboard', name: 'Admin Dashboard', roles: ['admin'], url: 'http://localhost:5173/dashboard' },
+            { path: '/drivers', name: 'Driver Management', roles: ['admin'], url: 'http://localhost:5173/drivers' },
+            { path: '/notifications', name: 'Notifications', roles: ['admin'], url: 'http://localhost:5173/notifications' },
+            { path: '/registered-users', name: 'Registered Users', roles: ['admin'], url: 'http://localhost:5173/registered-users' },
+            { path: '/database-manager', name: 'Database Manager', roles: ['admin'], url: 'http://localhost:5173/database-manager' },
+            { path: '/driver-portal', name: 'Driver Portal', roles: ['driver'], url: 'http://localhost:5173/driver-portal' },
+            { path: '/driver-community', name: 'Driver Community', roles: ['driver'], url: 'http://localhost:5173/driver-community' },
+            { path: '/share-location', name: 'Share Location', roles: ['customer', 'admin'], url: 'http://localhost:5173/share-location' },
+            { path: '/rate-driver', name: 'Rate Driver', roles: ['customer', 'admin'], url: 'http://localhost:5173/rate-driver' }
+        ];
+
+        function updateStatus() {
+            const userRole = localStorage.getItem('userRole');
+            const userId = localStorage.getItem('userId');
+            const userName = localStorage.getItem('userName');
+            const userEmail = localStorage.getItem('userEmail');
+
+            const status = {
+                'Logged In': userRole ? 'Yes' : 'No',
+                'User Role': userRole || 'Not set',
+                'User ID': userId || 'Not set',
+                'User Name': userName || 'Not set',
+                'User Email': userEmail || 'Not set'
+            };
+
+            document.getElementById('statusInfo').textContent = JSON.stringify(status, null, 2);
+
+            updateRouteTable();
+            updateAccessMatrix();
+        }
+
+        function updateRouteTable() {
+            const userRole = localStorage.getItem('userRole');
+            const tbody = document.getElementById('routeTable');
+            tbody.innerHTML = '';
+
+            routes.forEach(route => {
+                const tr = document.createElement('tr');
+                
+                const canAccess = route.roles.includes('public') || 
+                                 (userRole && route.roles.includes(userRole));
+
+                tr.innerHTML = `
+                    <td><strong>${route.name}</strong><br><small>${route.path}</small></td>
+                    <td>${route.roles.join(', ')}</td>
+                    <td><span class="status ${canAccess ? 'allowed' : 'blocked'}">
+                        ${canAccess ? '✅ Allowed' : '❌ Blocked'}
+                    </span></td>
+                    <td><button onclick="testRoute('${route.url}')">Test Access</button></td>
+                `;
+                
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateAccessMatrix() {
+            const tbody = document.getElementById('matrixTable');
+            tbody.innerHTML = '';
+
+            routes.forEach(route => {
+                const tr = document.createElement('tr');
+                
+                const adminAccess = route.roles.includes('public') || route.roles.includes('admin');
+                const driverAccess = route.roles.includes('public') || route.roles.includes('driver');
+                const customerAccess = route.roles.includes('public') || route.roles.includes('customer');
+                const publicAccess = route.roles.includes('public');
+
+                tr.innerHTML = `
+                    <td><strong>${route.name}</strong></td>
+                    <td>${adminAccess ? '✅' : '❌'}</td>
+                    <td>${driverAccess ? '✅' : '❌'}</td>
+                    <td>${customerAccess ? '✅' : '❌'}</td>
+                    <td>${publicAccess ? '✅' : '❌'}</td>
+                `;
+                
+                tbody.appendChild(tr);
+            });
+        }
+
+        function loginAsAdmin() {
+            localStorage.setItem('userRole', 'admin');
+            localStorage.setItem('userId', '2');
+            localStorage.setItem('userName', 'Admin User');
+            localStorage.setItem('userEmail', 'admin@umusare.com');
+
+            document.getElementById('result').innerHTML = 
+                '<div class="success">✅ Logged in as <strong>ADMIN</strong><br><br>' +
+                'You can now access:<br>' +
+                '• Admin Dashboard<br>' +
+                '• Driver Management<br>' +
+                '• Notifications<br>' +
+                '• All admin features<br><br>' +
+                '<button onclick="window.open(\'http://localhost:5173/dashboard\', \'_blank\')">Open Dashboard</button>' +
+                '</div>';
+
+            updateStatus();
+        }
+
+        function loginAsDriver() {
+            localStorage.setItem('userRole', 'driver');
+            localStorage.setItem('userId', '12');
+            localStorage.setItem('userName', 'John Driver');
+            localStorage.setItem('userEmail', 'driver@umusare.com');
+
+            document.getElementById('result').innerHTML = 
+                '<div class="success">✅ Logged in as <strong>DRIVER</strong><br><br>' +
+                'You can now access:<br>' +
+                '• Driver Portal<br>' +
+                '• Driver Community<br>' +
+                '• Public pages only<br><br>' +
+                '<button onclick="window.open(\'http://localhost:5173/driver-portal\', \'_blank\')">Open Driver Portal</button>' +
+                '</div>';
+
+            updateStatus();
+        }
+
+        function loginAsCustomer() {
+            localStorage.setItem('userRole', 'customer');
+            localStorage.setItem('userId', '1');
+            localStorage.setItem('userName', 'Jane Customer');
+            localStorage.setItem('userEmail', 'customer@umusare.com');
+
+            document.getElementById('result').innerHTML = 
+                '<div class="success">✅ Logged in as <strong>CUSTOMER</strong><br><br>' +
+                'You can now access:<br>' +
+                '• Share Location<br>' +
+                '• Rate Driver<br>' +
+                '• Public pages<br><br>' +
+                '<button onclick="window.open(\'http://localhost:5173/share-location\', \'_blank\')">Open Share Location</button>' +
+                '</div>';
+
+            updateStatus();
+        }
+
+        function logout() {
+            localStorage.removeItem('userRole');
+            localStorage.removeItem('userId');
+            localStorage.removeItem('userName');
+            localStorage.removeItem('userEmail');
+
+            document.getElementById('result').innerHTML = 
+                '<div class="warning">🚪 Logged out successfully<br><br>' +
+                'You can now only access public pages.<br>' +
+                'Login again to test protected routes.' +
+                '</div>';
+
+            updateStatus();
+        }
+
+        function testRoute(url) {
+            window.open(url, '_blank');
+        }
+
+        // Initialize on page load
+        window.onload = updateStatus;
+    </script>
+</body>
+</html>

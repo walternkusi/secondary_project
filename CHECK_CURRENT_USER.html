@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Check Current User Role</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #667eea;
+        }
+        .info {
+            background: #e7f3ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        .warning {
+            background: #fff3cd;
+            color: #856404;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #5568d3;
+        }
+        button.danger {
+            background: #ef4444;
+        }
+        pre {
+            background: #f4f4f4;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🔍 Check Current User</h1>
+        
+        <div id="result"></div>
+
+        <button onclick="checkUser()">Check Current User</button>
+        <button onclick="fixDriverRole()">Fix Driver Role</button>
+        <button class="danger" onclick="clearAll()">Clear All Data</button>
+    </div>
+
+    <script>
+        function checkUser() {
+            const userRole = localStorage.getItem('userRole');
+            const userId = localStorage.getItem('userId');
+            const userName = localStorage.getItem('userName');
+            const userEmail = localStorage.getItem('userEmail');
+
+            let html = '<h2>Current User Data:</h2>';
+            html += '<pre>' + JSON.stringify({
+                userRole: userRole,
+                userId: userId,
+                userName: userName,
+                userEmail: userEmail
+            }, null, 2) + '</pre>';
+
+            if (!userRole) {
+                html += '<div class="error">❌ <strong>NOT LOGGED IN</strong><br>No user role found in localStorage</div>';
+            } else if (userRole === 'driver') {
+                html += '<div class="info">✅ <strong>LOGGED IN AS DRIVER</strong><br>';
+                html += 'You should ONLY be able to access:<br>';
+                html += '• /driver-portal<br>';
+                html += '• /driver-community<br>';
+                html += '• Public pages<br><br>';
+                html += 'If you can access /dashboard or /drivers, the protection is NOT working!</div>';
+            } else if (userRole === 'admin') {
+                html += '<div class="warning">⚠️ <strong>LOGGED IN AS ADMIN</strong><br>';
+                html += 'You can access everything. This is normal for admin.</div>';
+            } else {
+                html += '<div class="warning">⚠️ <strong>UNKNOWN ROLE: ' + userRole + '</strong></div>';
+            }
+
+            document.getElementById('result').innerHTML = html;
+        }
+
+        function fixDriverRole() {
+            // Set proper driver credentials
+            localStorage.setItem('userRole', 'driver');
+            localStorage.setItem('userId', '12');
+            localStorage.setItem('userName', 'Test Driver');
+            localStorage.setItem('userEmail', 'driver@test.com');
+
+            document.getElementById('result').innerHTML = 
+                '<div class="info">✅ <strong>Driver role set correctly!</strong><br><br>' +
+                'Now try accessing these URLs:<br><br>' +
+                '<strong>Should Work:</strong><br>' +
+                '• <a href="http://localhost:5173/driver-portal" target="_blank">http://localhost:5173/driver-portal</a><br>' +
+                '• <a href="http://localhost:5173/driver-community" target="_blank">http://localhost:5173/driver-community</a><br><br>' +
+                '<strong>Should Redirect (NOT work):</strong><br>' +
+                '• <a href="http://localhost:5173/dashboard" target="_blank">http://localhost:5173/dashboard</a> → Should redirect to /driver-portal<br>' +
+                '• <a href="http://localhost:5173/drivers" target="_blank">http://localhost:5173/drivers</a> → Should redirect to /driver-portal<br>' +
+                '</div>';
+        }
+
+        function clearAll() {
+            localStorage.clear();
+            document.getElementById('result').innerHTML = 
+                '<div class="warning">🔄 All data cleared!<br>You are now logged out.</div>';
+        }
+
+        // Check on load
+        window.onload = checkUser;
+    </script>
+</body>
+</html>
